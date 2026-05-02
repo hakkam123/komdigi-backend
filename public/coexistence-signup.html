@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Coexistence Signup</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 20px;
+      font-size: 16px;
+      color: #fff;
+      background-color: #1877F2;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+
+    .log-area {
+      margin-top: 20px;
+      padding: 10px;
+      background-color: #f4f4f4;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      height: 200px;
+      overflow-y: auto;
+      font-family: monospace;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h2>WhatsApp Coexistence Signup</h2>
+    <p>Connect your WhatsApp Business App to the Meta Cloud API.</p>
+    <button id="connectBtn" class="btn" disabled>Loading...</button>
+    <button id="manualConnectBtn" class="btn" disabled>Connect via Manual OAuth</button>
+
+    <h3>Diagnostics:</h3>
+    <div id="diagPanel" class="log-area"></div>
+
+    <h3>Logs:</h3>
+    <div id="logArea" class="log-area"></div>
+  </div>
+
+  <script>
+    let configData = null;
+    let lastFbLoginResponse = null;
+    let lastWindowMessage = null;
+    let hasWaEmbeddedSignupEvent = false;
+    let onboardingFinished = false;
+    let codeReceived = false;
+    let exchangeSuccess = false;
+    let lastOAuthFlow = null;
+    let authorizeRedirectUri = null;
+    let exchangeRedirectUri = null;
+    let lastCallbackUrl = null;
+    let lastMetaError = null;
+    let recentWindowMessages = [];
+
+    function getSignupRedirectUri() {
+      return window.location.origin + '/coexistence-signup.html';
+    }
+
+    function getManualCallbackRedirectUri() {
+      return window.location.origin + '/coexistence-callback.html';
+    }
+
+    function maskUrl(url) {
+      if (!url) return url;
+      return maskSensitiveString(url)
+        .replace(/([?&]code=)[^&]+/i, '$1***')
+        .replace(/([?&]access_token=)[^&]+/i, '$1***')
+        .replace(/([?&]state=)[^&]+/i, '$1***');
+    }
+
+    function randomState() {
+      if (window.crypto?.getRandomValues) {
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      }
+
+      return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+    }
+
+    function setDiagnosticValue(key, value) {
+      if (value === null || value === undefined || value === '') {
+        sessionStorage.removeItem(key);
+        return;
+      }
+
+      sessionStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    }
+
+    function getDiagnosticValue(key) {
+      return sessionStorage.getItem(key);
+    }
+
+    function bindButtonClick(buttonId, handler) {
+      const button = document.getElementById(buttonId);
+      if (!button || button.dataset.bound === 'true') {
+        return;
+      }
+
+      button.addEventListener('click', handler);
+      button.dataset.bound = 'true';
+    }
+
+    function log(msg, isError = false) {
+      const logArea = document.getElementById('logArea');
+      const time = new Date().toLocaleTimeString();
+      const line = document.createElement('div');
+      line.textContent = `[${time}] ${msg}`;
+      if (isError) line.style.color = 'red';
+      logArea.appendChild(line);
+      logArea.scrollTop = logArea.scrollHeight;
+      console.log(`[${time}] ${msg}`);
+    }
+
+    function maskSensitiveString(value) {
+      if (!value) return value;
+      const str = String(value);
+      return str.replace(/[A-Za-z0-9_-]{20,}/g, (match) => {
+        if (match.length <= 14) return '***';
+        return `${match.slice(0, 8)}...${match.slice(-6)}`;
+      });
+    }
+
+    function maskSensitiveObject(value) {
+      if (Array.isArray(value)) {
+        return value.map((entry) => maskSensitiveObject(entry));
+      }
+      if (value && typeof value === 'object') {
+        return Object.keys(value).reduce((acc, key) => {
+          const entry = value[key];
+          if (/token|code|secret/i.test(key)) {
+            acc[key] = maskSensitiveString(entry);
+          } else {
+            acc[key] = maskSensitiveObject(entry);
+          }
+          return acc;
+        }, {});
+      }
+      return value;
+    }
+
+    function updateDiagnostics() {
+      const diagPanel = document.getElementById('diagPanel');
+      const diagLines = [
+        `appId: ${configData?.appId || 'N/A'}`,
+        `configId: ${configData?.configId || 'N/A'}`,
+        `graphVersion: ${configData?.graphVersion || 'N/A'}`,
+        `jsSdkRedirectUri: ${getSignupRedirectUri()}`,
+        `authorizeRedirectUri: ${authorizeRedirectUri || getDiagnosticValue('wa_authorize_redirect_uri') || 'N/A'}`,
+        `exchangeRedirectUri: ${exchangeRedirectUri || getDiagnosticValue('wa_exchange_redirect_uri') || 'N/A'}`,
+        `lastCallbackUrl: ${maskUrl(lastCallbackUrl || getDiagnosticValue('wa_last_callback_url')) || 'N/A'}`,
+        `hasFbSdk: ${!!window.FB}`,
+        `lastOAuthFlow: ${lastOAuthFlow || 'N/A'}`,
+        `lastFbLoginResponse: ${lastFbLoginResponse ? JSON.stringify(lastFbLoginResponse) : 'N/A'}`,
+        `lastWindowMessage: ${lastWindowMessage ? JSON.stringify(lastWindowMessage) : 'N/A'}`,
+        `recentWindowMessages: ${recentWindowMessages.length ? JSON.stringify(recentWindowMessages) : 'N/A'}`,
+        `hasWaEmbeddedSignupEvent: ${hasWaEmbeddedSignupEvent}`,
+        `onboardingFinished: ${onboardingFinished}`,
+        `codeReceived: ${codeReceived}`,
+        `exchangeSuccess: ${exchangeSuccess}`,
+        `metaError: ${lastMetaError ? JSON.stringify(lastMetaError) : (getDiagnosticValue('wa_meta_error') || 'N/A')}`
+      ];
+      diagPanel.textContent = diagLines.join('\n');
+    }
+
+    function pushRecentWindowMessage(entry) {
+      recentWindowMessages = [...recentWindowMessages.slice(-4), entry];
+      updateDiagnostics();
+    }
+
+    // Load config from backend
+    async function loadConfig() {
+      try {
+        const response = await fetch('/api/config/embedded-signup');
+        const data = await response.json();
+
+        if (!data.appId || !data.configId) {
+          throw new Error('Missing appId or configId in config');
+        }
+
+        configData = data;
+        setDiagnosticValue('wa_graph_version', data.graphVersion || 'v25.0');
+        setDiagnosticValue('wa_app_id', data.appId);
+        setDiagnosticValue('wa_config_id', data.configId);
+        log('Configuration loaded successfully.');
+        const manualBtn = document.getElementById('manualConnectBtn');
+        manualBtn.disabled = false;
+        bindButtonClick('manualConnectBtn', launchManualOAuth);
+        initFacebookSdk(data.appId, data.graphVersion);
+        updateDiagnostics();
+      } catch (error) {
+        log('Failed to load configuration: ' + error.message, true);
+      }
+    }
+
+    function initFacebookSdk(appId, graphVersion) {
+      window.fbAsyncInit = function () {
+        FB.init({
+          appId: appId,
+          cookie: true,
+          xfbml: true,
+          version: graphVersion || 'v25.0'
+        });
+
+        log('Facebook JS SDK Initialized.');
+        updateDiagnostics();
+        const btn = document.getElementById('connectBtn');
+        btn.textContent = 'Connect WhatsApp Business App';
+        btn.disabled = false;
+        bindButtonClick('connectBtn', launchWhatsAppSignup);
+      };
+
+      (function (d, s, id) {
+        var js, fjs = d.getElementsByTagName(s)[0];
+        if (d.getElementById(id)) { return; }
+        js = d.createElement(s); js.id = id;
+        js.src = "https://connect.facebook.net/en_US/sdk.js";
+        fjs.parentNode.insertBefore(js, fjs);
+      }(document, 'script', 'facebook-jssdk'));
+    }
+
+    function launchWhatsAppSignup() {
+      if (!configData) {
+        log('Config data is missing', true);
+        return;
+      }
+
+      log('Launching Embedded Signup Flow...');
+      lastOAuthFlow = 'js_sdk';
+      authorizeRedirectUri = getSignupRedirectUri();
+      exchangeRedirectUri = getSignupRedirectUri();
+      lastMetaError = null;
+      exchangeSuccess = false;
+      setDiagnosticValue('wa_last_oauth_flow', lastOAuthFlow);
+      setDiagnosticValue('wa_authorize_redirect_uri', authorizeRedirectUri);
+      setDiagnosticValue('wa_exchange_redirect_uri', exchangeRedirectUri);
+      sessionStorage.removeItem('wa_meta_error');
+
+      const redirectUri = getSignupRedirectUri();
+
+      const loginOptions = {
+        config_id: configData.configId,
+        response_type: 'code',
+        override_default_response_type: true,
+        redirect_uri: redirectUri,
+        extras: {
+          setup: {},
+          featureType: "whatsapp_business_app_onboarding",
+          sessionInfoVersion: "3"
+        }
+      };
+
+      updateDiagnostics();
+
+      log('JS SDK flow selected.');
+      log('authorizeRedirectUri: ' + redirectUri);
+      log('FB.login options: ' + JSON.stringify(maskSensitiveObject(loginOptions), null, 2));
+
+      FB.login(function (response) {
+        if (response.authResponse) {
+          lastFbLoginResponse = maskSensitiveObject(response.authResponse);
+          const code = response.authResponse.code;
+          if (!code) {
+            const authKeys = Object.keys(response.authResponse || {});
+            log('Authorization code missing in authResponse. Keys: ' + authKeys.join(', '), true);
+            updateDiagnostics();
+            return;
+          }
+          codeReceived = true;
+          log('Authorization Code received.');
+          exchangeCode(code, redirectUri, {
+            flow: 'js_sdk',
+            loginOptions: loginOptions
+          });
+          updateDiagnostics();
+        } else {
+          log('User cancelled login or did not fully authorize.', true);
+          lastFbLoginResponse = maskSensitiveObject(response);
+          updateDiagnostics();
+        }
+      }, loginOptions);
+    }
+
+    function launchManualOAuth() {
+      if (!configData) {
+        log('Config data is missing', true);
+        return;
+      }
+
+      const graphVersion = configData.graphVersion || 'v25.0';
+      const redirectUri = getManualCallbackRedirectUri();
+      const state = randomState();
+
+      const extras = {
+        setup: {},
+        featureType: 'whatsapp_business_app_onboarding',
+        sessionInfoVersion: '3'
+      };
+
+      sessionStorage.setItem('wa_oauth_state', state);
+      sessionStorage.setItem('wa_last_callback_url', '');
+      sessionStorage.setItem('wa_exchange_redirect_uri', '');
+      sessionStorage.setItem('wa_meta_error', '');
+      lastOAuthFlow = 'manual_oauth';
+      authorizeRedirectUri = redirectUri;
+      exchangeRedirectUri = null;
+      lastCallbackUrl = null;
+      lastMetaError = null;
+      codeReceived = false;
+      exchangeSuccess = false;
+      setDiagnosticValue('wa_last_oauth_flow', lastOAuthFlow);
+      setDiagnosticValue('wa_authorize_redirect_uri', authorizeRedirectUri);
+
+      const params = new URLSearchParams({
+        client_id: configData.appId,
+        config_id: configData.configId,
+        response_type: 'code',
+        redirect_uri: redirectUri,
+        state: state,
+        extras: JSON.stringify(extras)
+      });
+
+      const oauthUrl = `https://www.facebook.com/${graphVersion}/dialog/oauth?${params.toString()}`;
+      log('Manual OAuth flow selected.');
+      log('flow: manual_oauth');
+      log('authorizeRedirectUri: ' + redirectUri);
+      log('oauthUrl: ' + maskUrl(oauthUrl));
+      updateDiagnostics();
+      window.location.href = oauthUrl;
+    }
+
+    async function exchangeCode(code, redirectUri, options) {
+      log('Exchanging code for token via backend...');
+      exchangeRedirectUri = redirectUri;
+      setDiagnosticValue('wa_exchange_redirect_uri', redirectUri);
+      try {
+        const res = await fetch('/api/whatsapp/exchange-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            redirectUri,
+            flow: options?.flow || 'unknown',
+            loginOptions: options?.loginOptions || null
+          })
+        });
+        const result = await res.json();
+        if (result.success) {
+          exchangeSuccess = true;
+          lastMetaError = null;
+          sessionStorage.removeItem('wa_meta_error');
+          log('Exchange code success. Access Token Preview: ' + result.tokenPreview);
+          log('NOTE: Wait for the FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING webhook event.');
+        } else {
+          exchangeSuccess = false;
+          log('Exchange code failed: ' + result.message, true);
+          if (result.metaError) {
+            lastMetaError = maskSensitiveObject(result.metaError);
+            setDiagnosticValue('wa_meta_error', lastMetaError);
+            log('Meta error: ' + JSON.stringify(lastMetaError), true);
+          }
+        }
+        updateDiagnostics();
+      } catch (error) {
+        exchangeSuccess = false;
+        lastMetaError = { message: error.message };
+        setDiagnosticValue('wa_meta_error', lastMetaError);
+        log('Error exchanging code: ' + error.message, true);
+        updateDiagnostics();
+      }
+    }
+
+    // Session info handling
+    window.addEventListener('message', (event) => {
+      const origin = event.origin || 'unknown';
+      const rawData = event.data;
+      const rawDataLog = typeof rawData === 'string'
+        ? maskSensitiveString(rawData)
+        : JSON.stringify(maskSensitiveObject(rawData));
+
+      log(`window.message origin: ${origin}`);
+      log(`window.message raw data: ${rawDataLog}`);
+
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        const parsedData = maskSensitiveObject(data);
+        const messageSummary = {
+          origin,
+          type: data?.type || null,
+          event: data?.event || null,
+          data: parsedData?.data || null
+        };
+        log('window.message parsed: ' + JSON.stringify(messageSummary));
+
+        lastWindowMessage = {
+          origin: origin,
+          type: data?.type || null,
+          event: data?.event || null,
+          data: parsedData?.data || null,
+          raw: parsedData
+        };
+        pushRecentWindowMessage(lastWindowMessage);
+
+        if (data.type === 'WA_EMBEDDED_SIGNUP') {
+          log('Received WA_EMBEDDED_SIGNUP event: ' + data.event);
+          hasWaEmbeddedSignupEvent = true;
+          if (data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
+            onboardingFinished = true;
+          }
+          updateDiagnostics();
+
+          // Send session event to backend
+          fetch('/api/whatsapp/signup-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          }).catch(err => console.error('Failed to send session info to backend', err));
+        }
+      } catch (e) {
+        // Ignore parse errors from other messages
+        lastWindowMessage = {
+          origin: origin,
+          type: null,
+          event: null,
+          data: null,
+          raw: maskSensitiveString(rawData)
+        };
+        pushRecentWindowMessage(lastWindowMessage);
+        updateDiagnostics();
+      }
+    });
+
+    // Start initialization
+    lastOAuthFlow = getDiagnosticValue('wa_last_oauth_flow');
+    authorizeRedirectUri = getDiagnosticValue('wa_authorize_redirect_uri');
+    exchangeRedirectUri = getDiagnosticValue('wa_exchange_redirect_uri');
+    lastCallbackUrl = getDiagnosticValue('wa_last_callback_url');
+    loadConfig();
+    updateDiagnostics();
+  </script>
+
+</body>
+
+</html>

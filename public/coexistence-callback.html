@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Coexistence OAuth Callback</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .log-area {
+      margin-top: 20px;
+      padding: 10px;
+      background-color: #f4f4f4;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      height: 240px;
+      overflow-y: auto;
+      font-family: monospace;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h2>OAuth Callback</h2>
+    <p>Processing authorization code...</p>
+    <h3>Diagnostics:</h3>
+    <div id="diagPanel" class="log-area"></div>
+    <h3>Verify Result:</h3>
+    <div id="verifyPanel" class="log-area"></div>
+    <h3>Logs:</h3>
+    <div id="logArea" class="log-area"></div>
+  </div>
+
+  <script>
+    let exchangeSuccess = false;
+    let lastMetaError = null;
+    let tokenPreview = null;
+    let verifyResult = null;
+    const TARGET_PHONE = '+6281315232230';
+
+    function log(msg, isError = false) {
+      const logArea = document.getElementById('logArea');
+      const time = new Date().toLocaleTimeString();
+      const line = document.createElement('div');
+      line.textContent = `[${time}] ${msg}`;
+      if (isError) line.style.color = 'red';
+      logArea.appendChild(line);
+      logArea.scrollTop = logArea.scrollHeight;
+      console.log(`[${time}] ${msg}`);
+    }
+
+    function maskSensitiveString(value) {
+      if (!value) return value;
+      const str = String(value);
+      return str.replace(/[A-Za-z0-9_-]{20,}/g, (match) => {
+        if (match.length <= 14) return '***';
+        return `${match.slice(0, 8)}...${match.slice(-6)}`;
+      });
+    }
+
+    function maskSensitiveObject(value) {
+      if (Array.isArray(value)) {
+        return value.map((entry) => maskSensitiveObject(entry));
+      }
+      if (value && typeof value === 'object') {
+        return Object.keys(value).reduce((acc, key) => {
+          const entry = value[key];
+          if (/token|code|secret/i.test(key)) {
+            acc[key] = maskSensitiveString(entry);
+          } else {
+            acc[key] = maskSensitiveObject(entry);
+          }
+          return acc;
+        }, {});
+      }
+      return value;
+    }
+
+    function previewCode(value) {
+      return value ? maskSensitiveString(value) : 'N/A';
+    }
+
+    function maskUrl(url) {
+      if (!url) return url;
+      return maskSensitiveString(url)
+        .replace(/([?&]code=)[^&]+/i, '$1***')
+        .replace(/([?&]access_token=)[^&]+/i, '$1***')
+        .replace(/([?&]state=)[^&]+/i, '$1***');
+    }
+
+    function setDiagnosticValue(key, value) {
+      if (value === null || value === undefined || value === '') {
+        sessionStorage.removeItem(key);
+        return;
+      }
+
+      sessionStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    }
+
+    function getManualCallbackRedirectUri() {
+      return window.location.origin + '/coexistence-callback.html';
+    }
+
+    function updateVerifyPanel() {
+      const verifyPanel = document.getElementById('verifyPanel');
+
+      if (!verifyResult) {
+        verifyPanel.textContent = 'No verification result yet.';
+        return;
+      }
+
+      const verifyLines = [
+        `tokenScopes: ${JSON.stringify(verifyResult.tokenScopes || [])}`,
+        `granularScopes: ${JSON.stringify(verifyResult.granularScopes || [])}`,
+        `candidateWabaIds: ${JSON.stringify(verifyResult.candidateWabaIds || [])}`,
+        `phoneNumbersByWaba: ${JSON.stringify(maskSensitiveObject(verifyResult.phoneNumbersByWaba || []), null, 2)}`,
+        `targetNumberFound: ${verifyResult.targetNumberFound}`,
+        `targetNumber: ${JSON.stringify(maskSensitiveObject(verifyResult.targetNumber || null))}`,
+        `diagnosis: ${verifyResult.diagnosis || 'N/A'}`,
+        `nextAction: ${verifyResult.nextAction || 'N/A'}`
+      ];
+
+      verifyPanel.textContent = verifyLines.join('\n');
+    }
+
+    function updateDiagnostics({ code, state, stateValid, redirectUri }) {
+      const diagPanel = document.getElementById('diagPanel');
+      const diagLines = [
+        'flow: manual_oauth',
+        `authorizeRedirectUri: ${sessionStorage.getItem('wa_authorize_redirect_uri') || 'N/A'}`,
+        `exchangeRedirectUri: ${redirectUri || sessionStorage.getItem('wa_exchange_redirect_uri') || 'N/A'}`,
+        `lastCallbackUrl: ${maskUrl(window.location.href) || 'N/A'}`,
+        `codeReceived: ${!!code}`,
+        `codePreview: ${previewCode(code)}`,
+        `stateFromQuery: ${state ? previewCode(state) : 'N/A'}`,
+        `stateValid: ${stateValid}`,
+        `exchangeSuccess: ${exchangeSuccess}`,
+        `tokenPreview: ${tokenPreview || 'N/A'}`,
+        `metaError: ${lastMetaError ? JSON.stringify(lastMetaError) : (sessionStorage.getItem('wa_meta_error') || 'N/A')}`
+      ];
+      diagPanel.textContent = diagLines.join('\n');
+    }
+
+    async function verifyCoexistence() {
+      log(`Starting coexistence verification for ${TARGET_PHONE}...`);
+
+      try {
+        const response = await fetch(`/api/whatsapp/verify-coexistence?phone=${encodeURIComponent(TARGET_PHONE)}`);
+        const result = await response.json();
+
+        verifyResult = result;
+        updateVerifyPanel();
+
+        log(`candidateWabaIds: ${JSON.stringify(result.candidateWabaIds || [])}`);
+        log(`targetNumberFound: ${result.targetNumberFound}`);
+
+        if (result.diagnosis) {
+          log(`diagnosis: ${result.diagnosis}`, !result.targetNumberFound);
+        }
+
+        if (result.nextAction) {
+          log(`nextAction: ${result.nextAction}`, !result.targetNumberFound);
+        }
+      } catch (error) {
+        verifyResult = {
+          success: false,
+          tokenScopes: [],
+          granularScopes: [],
+          candidateWabaIds: [],
+          phoneNumbersByWaba: [],
+          targetNumberFound: false,
+          targetNumber: null,
+          diagnosis: `Failed to verify coexistence: ${error.message}`,
+          nextAction: 'Check backend logs and retry verification.'
+        };
+        updateVerifyPanel();
+        log('Failed to verify coexistence: ' + error.message, true);
+      }
+    }
+
+    async function handleCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      const state = params.get('state');
+      const error = params.get('error');
+      const errorDescription = params.get('error_description');
+      const expectedState = sessionStorage.getItem('wa_oauth_state');
+      const redirectUri = getManualCallbackRedirectUri();
+      const stateValid = !!state && !!expectedState && state === expectedState;
+
+      setDiagnosticValue('wa_last_oauth_flow', 'manual_oauth');
+      setDiagnosticValue('wa_last_callback_url', window.location.href);
+      setDiagnosticValue('wa_exchange_redirect_uri', redirectUri);
+      updateDiagnostics({ code, state, stateValid, redirectUri });
+
+      if (error) {
+        log('OAuth error: ' + error, true);
+        if (errorDescription) {
+          log('Description: ' + errorDescription, true);
+        }
+        lastMetaError = { error, error_description: errorDescription || null };
+        setDiagnosticValue('wa_meta_error', lastMetaError);
+        updateDiagnostics({ code, state, stateValid, redirectUri });
+        return;
+      }
+
+      if (!code) {
+        log('Missing authorization code in callback URL.', true);
+        updateDiagnostics({ code, state, stateValid, redirectUri });
+        return;
+      }
+
+      log('flow: manual_oauth');
+      log('Authorization code received via manual OAuth callback.');
+      log('codePreview: ' + previewCode(code));
+      log('redirectUri: ' + redirectUri);
+      log(`state validation: ${stateValid ? 'valid' : 'invalid'}`);
+
+      if (!stateValid) {
+        lastMetaError = { message: 'Invalid OAuth state' };
+        setDiagnosticValue('wa_meta_error', lastMetaError);
+        log('OAuth state is invalid. Exchange aborted.', true);
+        updateDiagnostics({ code, state, stateValid, redirectUri });
+        return;
+      }
+
+      sessionStorage.removeItem('wa_oauth_state');
+
+      try {
+        const res = await fetch('/api/whatsapp/exchange-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            redirectUri,
+            flow: 'manual_oauth'
+          })
+        });
+
+        const result = await res.json();
+        if (result.success) {
+          exchangeSuccess = true;
+          lastMetaError = null;
+          tokenPreview = result.tokenPreview || null;
+          sessionStorage.removeItem('wa_meta_error');
+          log('Exchange code success. Access Token Preview: ' + result.tokenPreview);
+          if (result.exchangeMode) {
+            log('Exchange mode: ' + result.exchangeMode);
+          }
+          updateDiagnostics({ code, state, stateValid, redirectUri });
+          await verifyCoexistence();
+        } else {
+          exchangeSuccess = false;
+          log('Exchange code failed: ' + result.message, true);
+          if (result.metaError) {
+            lastMetaError = maskSensitiveObject(result.metaError);
+            setDiagnosticValue('wa_meta_error', lastMetaError);
+            log('Meta error: ' + JSON.stringify(lastMetaError), true);
+          }
+        }
+        updateDiagnostics({ code, state, stateValid, redirectUri });
+      } catch (err) {
+        exchangeSuccess = false;
+        lastMetaError = { message: err.message };
+        setDiagnosticValue('wa_meta_error', lastMetaError);
+        log('Error exchanging code: ' + err.message, true);
+        updateDiagnostics({ code, state, stateValid, redirectUri });
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      const eventOrigin = event.origin || 'unknown';
+      const rawData = typeof event.data === 'string'
+        ? maskSensitiveString(event.data)
+        : JSON.stringify(maskSensitiveObject(event.data));
+
+      log(`window.message origin: ${eventOrigin}`);
+      log(`window.message data: ${rawData}`);
+      log('Manual full-page OAuth may not emit WA_EMBEDDED_SIGNUP events on this callback page.');
+
+      try {
+        const parsedData = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (parsedData?.type === 'WA_EMBEDDED_SIGNUP') {
+          fetch('/api/whatsapp/signup-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsedData)
+          }).catch((error) => {
+            log('Failed to forward WA_EMBEDDED_SIGNUP event: ' + error.message, true);
+          });
+        }
+      } catch (error) {
+        // Ignore unrelated window messages.
+      }
+    });
+
+    updateVerifyPanel();
+    handleCallback();
+  </script>
+
+</body>
+
+</html>
