@@ -1,0 +1,141 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Admin {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique @db.VarChar(255)
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255)
+  nama      String   @db.VarChar(255)
+  role      Role     @default(ADMIN)
+  
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("admins")
+}
+
+model WhatsAppUser {
+  id          String   @id @default(uuid()) @db.Uuid
+  phoneNumber String   @unique @db.VarChar(20)
+  name        String?  @db.VarChar(255)
+  pushName    String?  @db.VarChar(255)
+  
+  messages         Message[]
+  interactionLogs  InteractionLog[]
+
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("users")
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @unique @db.VarChar(255)
+  sender    String   @db.VarChar(255)
+  receiver  String   @db.VarChar(255)
+  content   String   @db.Text
+  status    String   @db.VarChar(50) // sent, delivered, read, failed
+  
+  // Relation to WhatsAppUser (optional, sender/receiver could be external)
+  userId    String?  @db.Uuid
+  user      WhatsAppUser? @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+  
+  @@map("messages")
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  slug        String   @unique @db.VarChar(255)
+  
+  questions   Question[]
+
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("categories")
+}
+
+model Question {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @db.Uuid
+  category    Category @relation(fields: [categoryId], references: [id])
+  
+  text        String   @db.Text
+  keyword     String?  @db.VarChar(255)
+  
+  answers     Answer[]
+
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("questions")
+}
+
+model Answer {
+  id          String   @id @default(uuid()) @db.Uuid
+  questionId  String   @db.Uuid
+  question    Question @relation(fields: [questionId], references: [id])
+  
+  content     String   @db.Text
+  type        String   @default("text") @db.VarChar(50) // text, image, file, etc
+
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("answers")
+}
+
+model InteractionLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  user      WhatsAppUser? @relation(fields: [userId], references: [id])
+  
+  action    String   @db.VarChar(255) // e.g. "ask_question", "view_menu"
+  details   Json?    // For extra data like question ID asked
+  
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("interaction_logs")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique @db.VarChar(255)
+  value     String   @db.Text
+  group     String   @default("general") @db.VarChar(100)
+  
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  deletedAt DateTime? @db.Timestamp(6)
+
+  @@map("settings")
+}

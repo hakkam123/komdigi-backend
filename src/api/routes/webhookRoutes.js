@@ -1,5 +1,5 @@
 const express = require('express');
-const { verifyWebhook, receiveWebhook } = require('../controllers/webhookController');
+const { verifyWebhook, receiveWebhook } = require('../controllers/WebhookController');
 
 const router = express.Router();
 

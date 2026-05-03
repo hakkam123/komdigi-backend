@@ -1,5 +1,5 @@
-const metaOAuthService = require('../services/metaOAuthService');
-const maskSecret = require('../utils/maskSecret');
+const metaOAuthService = require('../../infrastructure/external/MetaOAuthClient');
+const maskSecret = require('../../utils/maskSecret');
 
 const debugState = {
   lastOAuthFlow: null,

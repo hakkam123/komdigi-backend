@@ -1,5 +1,5 @@
-const { config } = require('../config/env');
-const { handleTextMessage, handleInteractiveReply } = require('../services/faqService');
+const { config } = require('../../config/env');
+const { handleTextMessage, handleInteractiveReply } = require('../../application/services/faqService');
 
 // ══════════════════════════════════════════════════════════════════════
 // GET /webhook — Verifikasi webhook dari Meta

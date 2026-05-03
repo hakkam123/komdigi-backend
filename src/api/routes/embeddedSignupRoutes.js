@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const embeddedSignupController = require('../controllers/embeddedSignupController');
+const embeddedSignupController = require('../controllers/EmbeddedSignupController');
 
 // Config Route
 router.get('/config/embedded-signup', embeddedSignupController.getConfig);

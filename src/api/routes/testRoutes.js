@@ -1,5 +1,5 @@
 const express = require('express');
-const { testSendMenu, testSendText } = require('../controllers/testController');
+const { testSendMenu, testSendText } = require('../controllers/TestController');
 
 const router = express.Router();
 

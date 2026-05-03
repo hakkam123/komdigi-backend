@@ -1,6 +1,6 @@
-const { faqTree, answers, followUpMenu } = require('../data/faqTree');
-const { sendTextMessage, sendInteractiveList } = require('./whatsappService');
-const { recordClick } = require('../store/analyticsStore');
+const { faqTree, answers, followUpMenu } = require('../../data/faqTree');
+const { sendTextMessage, sendInteractiveList } = require('../../infrastructure/external/WhatsAppClient');
+const analyticsRepository = require('../../infrastructure/repositories/AnalyticsRepository');
 
 const GREETING_KEYWORDS = ['halo', 'hi', 'hello', 'hey', 'menu', 'faq', 'mulai', 'start'];
 
@@ -40,12 +40,15 @@ async function handleInteractiveReply(from, selectedId, selectedTitle) {
   if (selectedId.startsWith('node:')) type = 'node';
   if (selectedId.startsWith('answer:')) type = 'answer';
 
-  recordClick({
+  // Log interaction to DB instead of in-memory store
+  await analyticsRepository.logInteraction({
     waId: from,
-    selectedId,
-    selectedTitle,
-    type,
-    clickedAt: new Date().toISOString(),
+    action: 'click_faq',
+    details: {
+      selectedId,
+      selectedTitle,
+      type
+    }
   });
 
   if (type === 'node') {

@@ -5,10 +5,11 @@ const { config, validateEnv } = require('./config/env');
 validateEnv();
 
 // ── Import routes ───────────────────────────────────────────────────
-const webhookRoutes = require('./routes/webhookRoutes');
-const testRoutes = require('./routes/testRoutes');
-const analyticsRoutes = require('./routes/analyticsRoutes');
-const embeddedSignupRoutes = require('./routes/embeddedSignupRoutes');
+const webhookRoutes = require('./api/routes/webhookRoutes');
+const testRoutes = require('./api/routes/testRoutes');
+const analyticsRoutes = require('./api/routes/analyticsRoutes');
+const embeddedSignupRoutes = require('./api/routes/embeddedSignupRoutes');
+const authRoutes = require('./api/routes/authRoutes');
 
 // ── Express app ─────────────────────────────────────────────────────
 const app = express();
@@ -25,6 +26,7 @@ app.use((req, res, next) => {
 });
 
 // ── Routes ──────────────────────────────────────────────────────────
+app.use('/api/auth', authRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/test', testRoutes);
 app.use('/analytics', analyticsRoutes);

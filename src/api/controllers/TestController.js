@@ -1,5 +1,5 @@
-const { sendTextMessage } = require('../services/whatsappService');
-const { sendMenuNode } = require('../services/faqService');
+const { sendTextMessage } = require('../../infrastructure/external/WhatsAppClient');
+const { sendMenuNode } = require('../../application/services/faqService');
 
 // ══════════════════════════════════════════════════════════════════════
 // POST /test/send-menu — Kirim menu utama ke nomor tertentu
