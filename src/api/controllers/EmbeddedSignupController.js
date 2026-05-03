@@ -1,5 +1,7 @@
+const logger = require('../../config/logger');
 const metaOAuthService = require('../../infrastructure/external/MetaOAuthClient');
 const maskSecret = require('../../utils/maskSecret');
+const { config } = require('../../config/env');
 
 const debugState = {
   lastOAuthFlow: null,
@@ -43,11 +45,10 @@ class EmbeddedSignupController {
    * Returns necessary non-secret config for the frontend SDK.
    */
   getConfig(req, res) {
-    const { APP_ID, EMBEDDED_SIGNUP_CONFIG_ID, GRAPH_VERSION } = process.env;
     res.json({
-      appId: APP_ID,
-      configId: EMBEDDED_SIGNUP_CONFIG_ID,
-      graphVersion: GRAPH_VERSION || 'v25.0'
+      appId: config.APP_ID,
+      configId: config.EMBEDDED_SIGNUP_CONFIG_ID,
+      graphVersion: config.GRAPH_VERSION || 'v25.0'
     });
   }
 
@@ -58,7 +59,7 @@ class EmbeddedSignupController {
   async exchangeCode(req, res) {
     const { code, redirectUri, flow } = req.body;
 
-    console.log('[EmbeddedSignupController] exchange-code request received:', {
+    logger.info('exchange-code request received:', {
       flow: flow || 'unknown',
       hasCode: !!code,
       codePreview: code ? maskSecret(code) : null,
@@ -66,9 +67,11 @@ class EmbeddedSignupController {
     });
 
     if (!code) {
+      logger.error('Missing authorization code');
       return res.status(400).json({ success: false, message: 'Missing authorization code' });
     }
     if (!redirectUri) {
+      logger.error('Missing redirectUri');
       return res.status(400).json({ success: false, message: 'Missing redirectUri' });
     }
 
@@ -119,24 +122,33 @@ class EmbeddedSignupController {
   signupSession(req, res) {
     const data = req.body;
     
-    console.log('\n--- WA_EMBEDDED_SIGNUP EVENT RECEIVED ---');
-    console.log(`Event Name: ${data.event}`);
+    logger.info('WA_EMBEDDED_SIGNUP EVENT RECEIVED', {
+      event: data.event,
+      data: data.data || null
+    });
     
     if (data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
       const sessionInfo = data.data || {};
       
-      console.log('--- Important Onboarding Info ---');
-      console.log(`WABA ID: ${sessionInfo.waba_id || 'N/A'}`);
-      console.log(`Phone Number ID: ${sessionInfo.phone_number_id || 'N/A'}`);
-      console.log(`Business ID: ${sessionInfo.business_id || 'N/A'}`);
-      console.log(`Current Step: ${sessionInfo.current_step || 'N/A'}`);
-      console.log('---------------------------------');
+      logger.info('Important Onboarding Info', {
+        wabaId: sessionInfo.waba_id || 'N/A',
+        phoneNumberId: sessionInfo.phone_number_id || 'N/A',
+        businessId: sessionInfo.business_id || 'N/A',
+        currentStep: sessionInfo.current_step || 'N/A'
+      });
+
+      logger.info('Important Onboarding Info', {
+        phoneNumberId: sessionInfo.phone_number_id || 'N/A',
+        businessId: sessionInfo.business_id || 'N/A',
+        currentStep: sessionInfo.current_step || 'N/A'
+      });
+      logger.info('---------------------------------');
       
       // Save or process these IDs securely in your database if needed
     } else {
-      console.log('Other event info:', JSON.stringify(data, null, 2));
+      logger.info('Other event info:', JSON.stringify(data, null, 2));
     }
-    console.log('-----------------------------------------\n');
+    logger.info('-----------------------------------------\n');
 
     updateDebugState({
       lastWaEmbeddedSignupEvent: sanitizeObject({
@@ -163,7 +175,10 @@ class EmbeddedSignupController {
 
     const accessToken = useExchangeToken ? metaOAuthService.getLastExchangeToken() : null;
     if (useExchangeToken && !accessToken) {
-      return res.status(400).json({ success: false, message: 'No exchanged token available for read-only checks' });
+      return res.status(400).json({ 
+        success: false, 
+        message: 'No exchanged token available for read-only checks' 
+      });
     }
 
     const result = await metaOAuthService.getPhoneNumberDetails(phoneNumberId, accessToken);
@@ -195,7 +210,7 @@ class EmbeddedSignupController {
       nextAction: 'Retry verification after a successful token exchange.'
     };
 
-    console.log('[EmbeddedSignupController] verify-coexistence request received:', {
+    logger.info('[EmbeddedSignupController] verify-coexistence request received:', {
       flow: debugState.lastOAuthFlow || 'unknown',
       phoneQuery,
       hasExchangeToken: !!accessToken,
@@ -216,6 +231,11 @@ class EmbeddedSignupController {
     if (!debugResult.success) {
       responsePayload.diagnosis = 'Failed to debug exchanged token.';
       responsePayload.nextAction = 'Inspect debug-token response and retry once token scopes are stable.';
+      logger.error('Failed to debug exchanged token.', {
+        message: debugResult.message,
+        metaError: debugResult.metaError,
+        tokenPreview
+      });
       return res.status(500).json({
         ...responsePayload,
         message: debugResult.message,
@@ -300,7 +320,7 @@ class EmbeddedSignupController {
       }))
     );
 
-    console.log('[EmbeddedSignupController] verify-coexistence result:', {
+    logger.info('[EmbeddedSignupController] verify-coexistence result:', {
       flow: debugState.lastOAuthFlow || 'unknown',
       candidateWabaIds,
       discoveredPhoneNumbers,

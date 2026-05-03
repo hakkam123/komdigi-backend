@@ -10,23 +10,38 @@ const testRoutes = require('./api/routes/testRoutes');
 const analyticsRoutes = require('./api/routes/analyticsRoutes');
 const embeddedSignupRoutes = require('./api/routes/embeddedSignupRoutes');
 const authRoutes = require('./api/routes/authRoutes');
+const publicAuthRoutes = require('./api/routes/publicAuthRoutes');
+
+// ── Import config & middleware ──────────────────────────────────────
+const cors = require('./config/cors');
+const logger = require('./config/logger');
+const cookieParser = require('cookie-parser');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
+const errorMiddleware = require('./api/middlewares/errorMiddleware');
 
 // ── Express app ─────────────────────────────────────────────────────
 const app = express();
 
 // ── Middleware ───────────────────────────────────────────────────────
+app.use(cors);
+app.use(cookieParser());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
 
-// Logging request sederhana
+// Logging request menggunakan Winston
 app.use((req, res, next) => {
-  const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${req.method} ${req.url}`);
+  logger.info(`${req.method} ${req.url}`);
   next();
 });
 
+// ── Swagger Documentation ───────────────────────────────────────────
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
 // ── Routes ──────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes);
+app.use('/api/admin/auth', authRoutes); // Admin Auth
+app.use('/api/auth', publicAuthRoutes); // Public Auth
 app.use('/webhook', webhookRoutes);
 app.use('/test', testRoutes);
 app.use('/analytics', analyticsRoutes);
@@ -47,22 +62,14 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-// ── Error handler ───────────────────────────────────────────────────
-app.use((err, req, res, next) => {
-  console.error('❌ Unhandled error:', err.message);
-  res.status(500).json({ error: 'Internal server error' });
-});
+// ── Global Error handler ─────────────────────────────────────────────
+app.use(errorMiddleware);
 
 // ── Start server ────────────────────────────────────────────────────
 app.listen(config.PORT, () => {
-  console.log('\n══════════════════════════════════════════');
-  console.log('  🚀 Humas Backend - WhatsApp FAQ Bot');
-  console.log('══════════════════════════════════════════');
-  console.log(`  Server     : http://localhost:${config.PORT}`);
-  console.log(`  Webhook    : http://localhost:${config.PORT}/webhook`);
-  console.log(`  Graph API  : ${config.GRAPH_VERSION}`);
-  console.log(`  Phone ID   : ${config.PHONE_NUMBER_ID}`);
-  console.log('══════════════════════════════════════════\n');
+  logger.info(' Humas Backend - WhatsApp FAQ Bot started on port %d', config.PORT);
+  logger.info('Webhook URL: http://localhost:%d/webhook', config.PORT);
+  logger.info('Swagger Docs: http://localhost:%d/api-docs', config.PORT);
 });
 
 module.exports = app;

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { config } = require('../config/env');
+const { config } = require('../../config/env');
 
 // ── Base URL Meta Graph API ─────────────────────────────────────────
 function getBaseUrl() {

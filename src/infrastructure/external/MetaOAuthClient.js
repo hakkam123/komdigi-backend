@@ -1,5 +1,6 @@
 const axios = require('axios');
-const maskSecret = require('../utils/maskSecret');
+const maskSecret = require('../../utils/maskSecret');
+const { config } = require('../../config/env');
 
 let lastExchangedToken = null;
 let lastExchangedTokenPreview = null;
@@ -17,9 +18,9 @@ class MetaOAuthService {
    * @returns {Promise<Object>} The access token response
    */
   async exchangeCodeForToken(code, redirectUri, flow = 'unknown') {
-    const appId = process.env.APP_ID;
-    const appSecret = process.env.APP_SECRET;
-    const graphVersion = process.env.GRAPH_VERSION || 'v25.0';
+    const appId = config.APP_ID;
+    const appSecret = config.APP_SECRET;
+    const graphVersion = config.GRAPH_VERSION || 'v25.0';
 
     if (!appId || !appSecret) {
       throw new Error('APP_ID or APP_SECRET is missing from environment variables');
@@ -97,8 +98,8 @@ class MetaOAuthService {
    * @returns {Promise<Object>} The phone number details
    */
   async getPhoneNumberDetails(phoneNumberId, accessToken = null) {
-    const graphVersion = process.env.GRAPH_VERSION || 'v25.0';
-    const whatsappToken = accessToken || process.env.WHATSAPP_TOKEN;
+    const graphVersion = config.GRAPH_VERSION || 'v25.0';
+    const whatsappToken = accessToken || config.WHATSAPP_TOKEN;
     const tokenSource = accessToken ? 'exchanged_token' : 'whatsapp_token';
 
     if (!whatsappToken) {
@@ -228,9 +229,9 @@ class MetaOAuthService {
   }
 
   async debugUserToken(userToken) {
-    const graphVersion = process.env.GRAPH_VERSION || 'v25.0';
-    const appId = process.env.APP_ID;
-    const appSecret = process.env.APP_SECRET;
+    const graphVersion = config.GRAPH_VERSION || 'v25.0';
+    const appId = config.APP_ID;
+    const appSecret = config.APP_SECRET;
 
     if (!appId || !appSecret) {
       throw new Error('APP_ID or APP_SECRET is missing from environment variables');

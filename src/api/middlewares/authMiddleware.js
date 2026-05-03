@@ -1,27 +1,29 @@
-const jwt = require('jsonwebtoken');
+const { verifyToken } = require('../../utils/jwt');
 
 const authMiddleware = (req, res, next) => {
-  const authHeader = req.headers.authorization;
+  // Cek token di cookie atau Authorization header (sebagai fallback)
+  const token = req.cookies.token || (req.headers.authorization && req.headers.authorization.startsWith('Bearer ') 
+    ? req.headers.authorization.split(' ')[1] 
+    : null);
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     return res.status(401).json({
       status: 'error',
       message: 'Unauthorized: Token tidak ditemukan'
     });
   }
 
-  const token = authHeader.split(' ')[1];
+  const decoded = verifyToken(token);
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret_key');
-    req.user = decoded;
-    next();
-  } catch (error) {
+  if (!decoded) {
     return res.status(401).json({
       status: 'error',
       message: 'Unauthorized: Token tidak valid atau kadaluarsa'
     });
   }
+
+  req.user = decoded;
+  next();
 };
 
 module.exports = authMiddleware;

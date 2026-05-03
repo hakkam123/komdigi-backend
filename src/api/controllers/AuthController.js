@@ -1,51 +1,59 @@
-const authService = require('../../application/services/AuthService');
+const authService = require('../../application/services/AdminAuthService');
 
 class AuthController {
-  async register(req, res) {
+  async register(req, res, next) {
     try {
       const result = await authService.register(req.body);
-      return res.status(201).json({
+      res.status(201).json({
         status: 'success',
         message: 'Registrasi berhasil',
         data: result
       });
     } catch (error) {
-      return res.status(400).json({
-        status: 'error',
-        message: error.message
-      });
+      next(error);
     }
   }
 
-  async login(req, res) {
+  async login(req, res, next) {
     try {
-      const result = await authService.login(req.body);
-      return res.status(200).json({
+      const { admin, token } = await authService.login(req.body);
+
+      // Set JWT in HttpOnly Cookie
+      res.cookie('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production', // Secure hanya di production (HTTPS)
+        sameSite: 'strict',
+        maxAge: 24 * 60 * 60 * 1000 // 1 hari
+      });
+
+      res.status(200).json({
         status: 'success',
         message: 'Login berhasil',
-        data: result
+        data: { admin } // Token tidak dikirim lagi di body, tapi via cookie
       });
     } catch (error) {
-      return res.status(401).json({
-        status: 'error',
-        message: error.message
-      });
+      next(error);
     }
   }
 
-  async profile(req, res) {
+  async profile(req, res, next) {
     try {
       const result = await authService.getProfile(req.user.id);
-      return res.status(200).json({
+      res.status(200).json({
         status: 'success',
         data: result
       });
     } catch (error) {
-      return res.status(404).json({
-        status: 'error',
-        message: error.message
-      });
+      next(error);
     }
+  }
+
+  async logout(req, res) {
+    res.clearCookie('token');
+    res.status(200).json({
+      status: 'success',
+      message: 'Logout berhasil'
+    });
   }
 }
 
