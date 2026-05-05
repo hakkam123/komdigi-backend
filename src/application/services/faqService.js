@@ -1,3 +1,4 @@
+const { Logger } = require('winston');
 const { faqTree, answers, followUpMenu } = require('../../data/faqTree');
 const { sendTextMessage, sendInteractiveList } = require('../../infrastructure/external/WhatsAppClient');
 const analyticsRepository = require('../../infrastructure/repositories/AnalyticsRepository');
@@ -7,7 +8,8 @@ const GREETING_KEYWORDS = ['halo', 'hi', 'hello', 'hey', 'menu', 'faq', 'mulai',
 async function sendMenuNode(to, nodeKey) {
   const node = faqTree[nodeKey];
   if (!node) {
-    console.error(`Node "${nodeKey}" tidak ditemukan di faqTree`);
+    // console.error(`Node "${nodeKey}" tidak ditemukan di faqTree`);
+    Logger.info(`Node "${nodeKey}" tidak ditemukan di faqTree`);
     await sendTextMessage(to, 'Maaf, menu tidak ditemukan. Ketik *menu* untuk kembali.');
     return;
   }

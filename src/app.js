@@ -11,6 +11,7 @@ const analyticsRoutes = require('./api/routes/analyticsRoutes');
 const embeddedSignupRoutes = require('./api/routes/embeddedSignupRoutes');
 const authRoutes = require('./api/routes/authRoutes');
 const publicAuthRoutes = require('./api/routes/publicAuthRoutes');
+const categoryRoutes = require('./api/routes/categoryRoutes');
 
 // ── Import config & middleware ──────────────────────────────────────
 const cors = require('./config/cors');
@@ -41,8 +42,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // ── Routes ──────────────────────────────────────────────────────────
 app.use('/api/admin/auth', authRoutes); // Admin Auth
-app.use('/api/auth', publicAuthRoutes); // Public Auth
-app.use('/webhook', webhookRoutes);
+app.use('/api/auth', publicAuthRoutes); // Public Authapp.use('/api/categories', categoryRoutes); // Categoriesapp.use('/webhook', webhookRoutes);
 app.use('/test', testRoutes);
 app.use('/analytics', analyticsRoutes);
 app.use('/api', embeddedSignupRoutes);

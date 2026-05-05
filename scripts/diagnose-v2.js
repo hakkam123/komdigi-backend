@@ -17,9 +17,9 @@ async function diagnoseV2() {
     const resInfo = await axios.get(`https://graph.facebook.com/v21.0/${phoneId}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    console.log('✅ Akses OK:', resInfo.data);
+    console.log(' Akses OK:', resInfo.data);
   } catch (error) {
-    console.log('❌ Akses Gagal:', error.response ? error.response.data.error.message : error.message);
+    console.log(' Akses Gagal:', error.response ? error.response.data.error.message : error.message);
   }
 
   // 2. Cek List Templates (memastikan whatsapp_business_management permission)
@@ -28,9 +28,9 @@ async function diagnoseV2() {
     const resTemp = await axios.get(`https://graph.facebook.com/v21.0/${process.env.WABA_ID}/message_templates`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    console.log('✅ Template list OK (Token punya izin management)');
+    console.log(' Template list OK (Token punya izin management)');
   } catch (error) {
-    console.log('❌ Template list Gagal:', error.response ? error.response.data.error.message : error.message);
+    console.log(' Template list Gagal:', error.response ? error.response.data.error.message : error.message);
   }
 
   // 3. Coba kirim hello_world dengan v21.0
@@ -44,9 +44,9 @@ async function diagnoseV2() {
     }, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    console.log('✅ KIRIM BERHASIL:', resSend.data);
+    console.log(' KIRIM BERHASIL:', resSend.data);
   } catch (error) {
-    console.log('❌ Kirim Gagal:', error.response ? JSON.stringify(error.response.data, null, 2) : error.message);
+    console.log(' Kirim Gagal:', error.response ? JSON.stringify(error.response.data, null, 2) : error.message);
   }
 }
 

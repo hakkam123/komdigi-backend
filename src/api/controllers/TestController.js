@@ -15,7 +15,7 @@ async function testSendMenu(req, res) {
     await sendMenuNode(to, 'root');
     return res.json({ success: true, message: `Menu utama dikirim ke ${to}` });
   } catch (error) {
-    console.error('❌ Test send menu error:', error.message);
+    console.error(' Test send menu error:', error.message);
     return res.status(500).json({ error: 'Gagal mengirim menu', detail: error.message });
   }
 }
@@ -34,7 +34,7 @@ async function testSendText(req, res) {
     await sendTextMessage(to, message);
     return res.json({ success: true, message: `Pesan dikirim ke ${to}` });
   } catch (error) {
-    console.error('❌ Test send text error:', error.message);
+    console.error(' Test send text error:', error.message);
     return res.status(500).json({ error: 'Gagal mengirim pesan', detail: error.message });
   }
 }

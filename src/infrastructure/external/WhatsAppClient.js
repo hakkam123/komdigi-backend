@@ -29,10 +29,10 @@ async function sendTextMessage(to, text) {
     const response = await axios.post(getBaseUrl(), payload, {
       headers: getHeaders(),
     });
-    console.log(`✅ Text message sent to ${to}`);
+    console.log(` Text message sent to ${to}`);
     return response.data;
   } catch (error) {
-    console.error('❌ Gagal mengirim text message:');
+    console.error(' Gagal mengirim text message:');
     if (error.response) {
       console.error('   Status:', error.response.status);
       console.error('   Data:', JSON.stringify(error.response.data, null, 2));
@@ -65,11 +65,11 @@ async function sendInteractiveList(to, bodyText, buttonText, sections) {
     const response = await axios.post(getBaseUrl(), payload, {
       headers: getHeaders(),
     });
-    console.log(`✅ Interactive list sent to ${to}`);
+    console.log(` Interactive list sent to ${to}`);
     console.dir(response.data, { depth: null })
     return response.data;
   } catch (error) {
-    console.error('❌ Gagal mengirim interactive list:');
+    console.error(' Gagal mengirim interactive list:');
     if (error.response) {
       console.error('   Status:', error.response.status);
       console.error('   Data:', JSON.stringify(error.response.data, null, 2));

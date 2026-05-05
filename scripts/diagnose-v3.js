@@ -17,9 +17,9 @@ async function diagnoseV3() {
     const resPhone = await axios.get(`https://graph.facebook.com/v21.0/${phoneId}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    console.log('✅ Phone ID OK:', JSON.stringify(resPhone.data, null, 2));
+    console.log(' Phone ID OK:', JSON.stringify(resPhone.data, null, 2));
   } catch (error) {
-    console.log('❌ Gagal akses Phone ID:');
+    console.log(' Gagal akses Phone ID:');
     console.log(JSON.stringify(error.response ? error.response.data : error.message, null, 2));
   }
 
@@ -29,9 +29,9 @@ async function diagnoseV3() {
     const resWaba = await axios.get(`https://graph.facebook.com/v21.0/${wabaId}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    console.log('✅ WABA ID OK:', JSON.stringify(resWaba.data, null, 2));
+    console.log(' WABA ID OK:', JSON.stringify(resWaba.data, null, 2));
   } catch (error) {
-    console.log('❌ Gagal akses WABA ID:');
+    console.log(' Gagal akses WABA ID:');
     console.log(JSON.stringify(error.response ? error.response.data : error.message, null, 2));
   }
 }

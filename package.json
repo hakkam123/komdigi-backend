@@ -8,7 +8,12 @@
     "dev": "nodemon src/app.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
-    "prisma:reset": "prisma migrate reset --force"
+    "prisma:reset": "prisma migrate reset --force",
+    "seed": "node src/infrastructure/seeders/seed.js",
+    "prisma:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "node src/infrastructure/seeders/seed.js"
   },
   "author": "",
   "license": "ISC",

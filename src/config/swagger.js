@@ -31,6 +31,10 @@ const options = {
         name: 'Auth',
         description: 'API untuk Autentikasi',
       },
+      {
+        name: 'Category',
+        description: 'API untuk manajemen kategori',
+      },
     ],
     components: {
       securitySchemes: {

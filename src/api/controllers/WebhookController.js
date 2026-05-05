@@ -14,11 +14,11 @@ function verifyWebhook(req, res) {
   console.log('   Token:', token ? '***' : '(empty)');
 
   if (mode === 'subscribe' && token === config.VERIFY_TOKEN) {
-    console.log('✅ Webhook verified successfully');
+    console.log(' Webhook verified successfully');
     return res.status(200).send(challenge);
   }
 
-  console.warn('❌ Webhook verification failed - token mismatch');
+  console.warn(' Webhook verification failed - token mismatch');
   return res.status(403).json({ error: 'Forbidden: verify token mismatch' });
 }
 
@@ -106,7 +106,7 @@ async function receiveWebhook(req, res) {
     }
 
   } catch (error) {
-    console.error('❌ Error processing webhook:', error.message);
+    console.error(' Error processing webhook:', error.message);
   }
 }
 
