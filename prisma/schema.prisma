@@ -95,13 +95,19 @@ model Category {
 
 model Question {
   id          String   @id @default(uuid()) @db.Uuid
-  categoryId  String   @db.Uuid
-  category    Category @relation(fields: [categoryId], references: [id])
   
+  // Top-level questions belong to a category
+  categoryId  String?  @db.Uuid
+  category    Category? @relation(fields: [categoryId], references: [id])
+  
+  // Sub-questions belong to an answer
+  parentAnswerId String? @db.Uuid
+  parentAnswer   Answer? @relation("AnswerSubQuestions", fields: [parentAnswerId], references: [id])
+
   text        String   @db.Text
   keyword     String?  @db.VarChar(255)
   
-  answers     Answer[]
+  answers     Answer[] @relation("QuestionAnswers")
 
   createdAt DateTime @default(now()) @db.Timestamp(6)
   updatedAt DateTime @updatedAt @db.Timestamp(6)
@@ -113,10 +119,13 @@ model Question {
 model Answer {
   id          String   @id @default(uuid()) @db.Uuid
   questionId  String   @db.Uuid
-  question    Question @relation(fields: [questionId], references: [id])
+  question    Question @relation("QuestionAnswers", fields: [questionId], references: [id])
   
   content     String   @db.Text
   type        String   @default("text") @db.VarChar(50) // text, image, file, etc
+
+  // Answer can have nested sub-questions
+  subQuestions Question[] @relation("AnswerSubQuestions")
 
   createdAt DateTime @default(now()) @db.Timestamp(6)
   updatedAt DateTime @updatedAt @db.Timestamp(6)

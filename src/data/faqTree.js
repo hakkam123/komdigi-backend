@@ -69,9 +69,42 @@ const faqTree = {
             description: 'Estimasi proses pendaftaran',
           },
           {
+            id: 'node:pendaftaran_online',
+            title: 'Pendaftaran Online',
+            description: 'Cara daftar lewat website',
+          },
+          {
             id: 'node:root',
             title: '⬅️ Kembali',
             description: 'Kembali ke menu utama',
+          },
+        ],
+      },
+    ],
+  },
+
+  pendaftaran_online: {
+    title: 'Pendaftaran Online',
+    body: 'Pilih pertanyaan seputar pendaftaran online:',
+    button: 'Pilih FAQ',
+    sections: [
+      {
+        title: 'Pendaftaran Online',
+        rows: [
+          {
+            id: 'answer:link_pendaftaran',
+            title: 'Link pendaftaran',
+            description: 'Alamat website pendaftaran',
+          },
+          {
+            id: 'answer:upload_berkas',
+            title: 'Cara upload berkas',
+            description: 'Panduan upload dokumen',
+          },
+          {
+            id: 'node:pendaftaran',
+            title: '⬅️ Kembali',
+            description: 'Kembali ke menu pendaftaran',
           },
         ],
       },
@@ -235,6 +268,21 @@ const answers = {
     '• Sabtu: 08.00 - 12.00 WIB\n' +
     '• Minggu & Hari Libur: Tutup\n\n' +
     'Pesan di luar jam operasional akan dibalas pada hari kerja berikutnya.',
+
+  link_pendaftaran:
+    '🔗 *Link Pendaftaran*\n\n' +
+    'Anda dapat mendaftar secara online melalui tautan berikut:\n' +
+    'https://komdigi.example.com/daftar\n\n' +
+    'Pastikan koneksi internet Anda stabil saat mengisi formulir.',
+
+  upload_berkas:
+    '📤 *Cara Upload Berkas*\n\n' +
+    '1. Scan dokumen asli (format JPG/PDF)\n' +
+    '2. Pastikan ukuran file maksimal 2MB\n' +
+    '3. Login ke dashboard pendaftaran\n' +
+    '4. Pilih menu "Upload Dokumen"\n' +
+    '5. Klik simpan setelah semua terisi\n\n' +
+    'Jika gagal upload, silakan coba gunakan browser Chrome.',
 };
 
 // ── Pilihan lanjutan setelah jawaban ────────────────────────────────
